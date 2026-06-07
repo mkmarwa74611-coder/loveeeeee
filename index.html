@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Living Thread Heart</title>
+
+<style>
+body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+}
+
+canvas {
+    display: block;
+}
+
+#M {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 72px;
+    color: #2a0000;
+    font-family: Arial;
+    font-weight: 500;
+    text-shadow: 0 0 25px #3a0000;
+    pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="M">M</div>
+
+<!-- 🔊 صوت (حط ملفك هنا إذا بغيت) -->
+<audio id="audio" loop>
+    <!-- مثال: ضع ملف mp3 عندك -->
+    <!-- <source src="feelz.mp3" type="audio/mp3"> -->
+</audio>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let t = 0;
+
+const total = 500;
+let pts = [];
+
+// قلب رياضي
+function heart(i, scale=15){
+    let a = (i/total)*Math.PI*2;
+
+    let x = 16*Math.pow(Math.sin(a),3);
+    let y = -(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
+
+    return {
+        x: innerWidth/2 + x*scale,
+        y: innerHeight/2 + y*scale
+    };
+}
+
+// بناء النقاط
+for(let i=0;i<total;i++){
+    let p = heart(i);
+
+    let dx = p.x-innerWidth/2;
+    let dy = p.y-innerHeight/2;
+
+    p.d = Math.sqrt(dx*dx+dy*dy);
+    pts.push(p);
+}
+
+// ترتيب من الداخل للخارج
+pts.sort((a,b)=>a.d-b.d);
+
+// شرارات
+let sparks = [];
+
+function addSpark(x,y){
+    sparks.push({
+        x,y,
+        vx:(Math.random()-0.5)*2,
+        vy:(Math.random()-0.5)*2,
+        life:80
+    });
+}
+
+function drawThread(a,b,alpha){
+    ctx.beginPath();
+    ctx.moveTo(a.x,a.y);
+
+    let cx = (a.x+b.x)/2 + Math.sin(t+a.y*0.01)*4;
+    let cy = (a.y+b.y)/2 + Math.cos(t+b.x*0.01)*4;
+
+    ctx.quadraticCurveTo(cx,cy,b.x,b.y);
+
+    ctx.strokeStyle = `rgba(90,0,0,${alpha})`;
+    ctx.lineWidth = 1.2;
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = "#3a0000";
+    ctx.stroke();
+}
+
+function animate(){
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+
+    let maxD = pts[pts.length-1].d;
+
+    // بناء أسرع (بدون بطء مزعج)
+    let build = (Math.sin(t*0.8)+1)/2 * maxD;
+
+    for(let i=1;i<pts.length;i++){
+        let p1 = pts[i-1];
+        let p2 = pts[i];
+
+        if(p2.d < build){
+
+            // الوسط فارغ (فراغ للقلب + M)
+            let dx = p2.x-innerWidth/2;
+            let dy = p2.y-innerHeight/2;
+            let centerDist = Math.sqrt(dx*dx+dy*dy);
+
+            if(centerDist > 40){
+                drawThread(p1,p2,p2.d/maxD);
+
+                // شرارات تطلع وترجع
+                if(Math.random()<0.02){
+                    addSpark(p2.x,p2.y);
+                }
+            }
+        }
+    }
+
+    // تحديث الشرارات
+    for(let i=0;i<sparks.length;i++){
+        let s = sparks[i];
+
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.98;
+        s.vy *= 0.98;
+        s.life--;
+
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(150,0,0,0.7)";
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = "#ff0000";
+        ctx.arc(s.x,s.y,1.5,0,Math.PI*2);
+        ctx.fill();
+
+        // رجوع تدريجي للقلب
+        let dx = innerWidth/2 - s.x;
+        let dy = innerHeight/2 - s.y;
+        s.vx += dx*0.0005;
+        s.vy += dy*0.0005;
+
+        if(s.life<=0) sparks.splice(i,1);
+    }
+
+    t += 0.02;
+    requestAnimationFrame(animate);
+}
+
+animate();
+
+/* 🎧 تشغيل صوت تلقائي (إذا سمح المتصفح) */
+window.addEventListener("click", ()=>{
+    let audio = document.getElementById("audio");
+    audio.play().catch(()=>{});
+});
+
+window.addEventListener("resize", ()=>{
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+});
+</script>
+
+</body>
+</html>
